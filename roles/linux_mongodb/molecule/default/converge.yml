@@ -1,0 +1,9 @@
+---
+- name: Converge
+  hosts: all
+  gather_facts: true
+
+  tasks:
+    - name: "Include linux_mongodb"
+      include_role:
+        name: "linux_mongodb"

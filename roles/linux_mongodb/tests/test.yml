@@ -1,0 +1,9 @@
+---
+- hosts: localhost
+  remote_user: root
+  vars:
+    # Test-only password for a local single-node test.
+    # Never reuse it for a real deployment.
+    mongodb_admin_password: "TestPassword123!"
+  roles:
+    - linux_mongodb

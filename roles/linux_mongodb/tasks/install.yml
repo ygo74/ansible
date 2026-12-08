@@ -1,0 +1,65 @@
+---
+# Install MongoDB 7.0 from the official MongoDB repository.
+# Supported: Debian / Ubuntu (apt) and RHEL 8/9 (dnf).
+# Other distributions are rejected with a clear message.
+
+- name: Fail on unsupported operating systems
+  ansible.builtin.fail:
+    msg: >-
+      The linux_mongodb role supports Debian / Ubuntu and RHEL 8/9 only.
+      Detected {{ ansible_distribution }} {{ ansible_distribution_version }}
+      (os_family={{ ansible_os_family }}).
+  when: ansible_os_family not in ["Debian", "RedHat"]
+
+- name: Install apt prerequisites (Debian / Ubuntu)
+  ansible.builtin.apt:
+    name:
+      - gnupg
+      - curl
+    state: present
+    update_cache: true
+  become: true
+  when: ansible_os_family == "Debian"
+
+- name: Add the MongoDB 7.0 GPG key (Debian / Ubuntu)
+  ansible.builtin.apt_key:
+    url: "https://pgp.mongodb.com/server-{{ mongodb_major_version }}.asc"
+    keyring: "/usr/share/keyrings/mongodb-server-{{ mongodb_major_version }}.gpg"
+    state: present
+  become: true
+  when: ansible_os_family == "Debian"
+
+- name: Add the MongoDB 7.0 apt repository (Debian / Ubuntu)
+  ansible.builtin.apt_repository:
+    repo: "deb [arch=amd64,arm64 signed-by=/usr/share/keyrings/mongodb-server-{{ mongodb_major_version }}.gpg] https://repo.mongodb.org/apt/{{ ansible_distribution | lower }} {{ ansible_distribution_release }}/mongodb-org/{{ mongodb_major_version }} multiverse"
+    filename: "mongodb-org-{{ mongodb_major_version }}"
+    state: present
+    update_cache: true
+  become: true
+  when: ansible_os_family == "Debian"
+
+- name: Install MongoDB packages (Debian / Ubuntu)
+  ansible.builtin.apt:
+    name: "{{ mongodb_packages_debian }}"
+    state: present
+    update_cache: true
+  become: true
+  when: ansible_os_family == "Debian"
+
+- name: Add the MongoDB 7.0 yum repository (RHEL)
+  ansible.builtin.yum_repository:
+    name: "mongodb-org-{{ mongodb_major_version }}"
+    description: MongoDB Repository
+    baseurl: "https://repo.mongodb.org/yum/redhat/$releasever/mongodb-org/{{ mongodb_major_version }}/x86_64/"
+    gpgcheck: true
+    gpgkey: "https://pgp.mongodb.com/server-{{ mongodb_major_version }}.asc"
+    enabled: true
+  become: true
+  when: ansible_os_family == "RedHat"
+
+- name: Install MongoDB packages (RHEL)
+  ansible.builtin.dnf:
+    name: "{{ mongodb_packages_redhat }}"
+    state: present
+  become: true
+  when: ansible_os_family == "RedHat"

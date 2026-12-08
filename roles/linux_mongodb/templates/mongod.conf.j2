@@ -1,0 +1,26 @@
+# mongod.conf - managed by Ansible (role linux_mongodb).
+# See https://www.mongodb.com/docs/manual/reference/configuration-options/
+
+systemLog:
+  destination: file
+  logAppend: true
+  path: {{ mongodb_log_path }}
+
+storage:
+  dbPath: {{ mongodb_db_path }}
+  journal:
+    enabled: true
+
+processManagement:
+  timeZoneInfo: /usr/share/zoneinfo
+
+net:
+  port: {{ mongodb_port }}
+  bindIp: "{{ mongodb_bind_ip }}"
+
+security:
+  authorization: enabled
+  keyFile: {{ mongodb_keyfile_path }}
+
+replication:
+  replSetName: {{ mongodb_repl_set_name }}

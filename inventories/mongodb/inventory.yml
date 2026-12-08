@@ -1,0 +1,26 @@
+---
+all:
+  children:
+    mongodb:
+      hosts:
+        # Replace these example addresses with the real IPs or hostnames
+        # of your 3 nodes. The nodes must be able to reach each other
+        # on TCP port 27017 using these addresses.
+        mongo1:
+          ansible_host: 192.168.1.11
+        mongo2:
+          ansible_host: 192.168.1.12
+        mongo3:
+          ansible_host: 192.168.1.13
+      vars:
+        # SSH user used to connect to the nodes (adapt to your hosts).
+        ansible_user: ubuntu
+        # Each node binds mongod to its own address so replica set
+        # members can reach each other.
+        mongodb_bind_ip: "{{ ansible_host }}"
+        mongodb_repl_set_name: rs0
+        # Admin password: do NOT set it here in clear text.
+        # Create a vault file instead:
+        #   cp inventories/mongodb/group_vars/mongodb/vault.yml.example inventories/mongodb/group_vars/mongodb/vault.yml
+        #   ansible-vault encrypt inventories/mongodb/group_vars/mongodb/vault.yml
+        # and run the playbook with --ask-vault-pass.

@@ -1,0 +1,52 @@
+---
+# The replica set keyfile must be identical on every node.
+# It is generated once on the first node of the play (the primary node)
+# and then distributed to the other nodes.
+# The primary node is ansible_play_hosts[0]: the first host of the play,
+# which is also the node that initiates the replica set.
+
+- name: Check whether the keyfile already exists on the primary node
+  ansible.builtin.stat:
+    path: "{{ mongodb_keyfile_path }}"
+  register: mongodb_keyfile_stat
+  delegate_to: "{{ ansible_play_hosts[0] }}"
+  run_once: true
+  become: true
+
+- name: Generate the replica set keyfile on the primary node
+  ansible.builtin.shell: |
+    set -o pipefail
+    openssl rand -base64 756 | tr -d '\n' > {{ mongodb_keyfile_path }}
+    chmod 400 {{ mongodb_keyfile_path }}
+    chown {{ mongodb_user }}:{{ mongodb_group }} {{ mongodb_keyfile_path }}
+  args:
+    executable: /bin/bash
+  delegate_to: "{{ ansible_play_hosts[0] }}"
+  run_once: true
+  become: true
+  changed_when: true
+  when: not mongodb_keyfile_stat.stat.exists
+
+- name: Read the keyfile from the primary node
+  ansible.builtin.slurp:
+    src: "{{ mongodb_keyfile_path }}"
+  register: mongodb_keyfile_slurp
+  delegate_to: "{{ ansible_play_hosts[0] }}"
+  run_once: true
+  become: true
+
+- name: Store the keyfile content as a fact on the primary node
+  ansible.builtin.set_fact:
+    mongodb_keyfile_content: "{{ mongodb_keyfile_slurp.content | b64decode }}"
+  delegate_to: "{{ ansible_play_hosts[0] }}"
+  run_once: true
+
+- name: Distribute the replica set keyfile to all nodes
+  ansible.builtin.copy:
+    content: "{{ hostvars[ansible_play_hosts[0]].mongodb_keyfile_content }}"
+    dest: "{{ mongodb_keyfile_path }}"
+    owner: "{{ mongodb_user }}"
+    group: "{{ mongodb_group }}"
+    mode: "0400"
+  become: true
+  notify: Restart mongod

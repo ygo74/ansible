@@ -1,0 +1,8 @@
+---
+# handlers file for linux_mongodb
+
+- name: Restart mongod
+  ansible.builtin.service:
+    name: "{{ mongodb_service_name }}"
+    state: restarted
+  become: true

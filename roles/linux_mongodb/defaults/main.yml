@@ -1,0 +1,38 @@
+---
+# defaults file for linux_mongodb
+
+# MongoDB version to install (official mongodb-org packages, 7.0 series).
+mongodb_version: "7.0"
+mongodb_major_version: "7.0"
+
+# Service / network
+mongodb_port: 27017
+# IP(s) mongod listens on. The inventory sets this to "{{ ansible_host }}"
+# per node so replica set members can reach each other; keep 127.0.0.1
+# for a single-node test.
+mongodb_bind_ip: "127.0.0.1"
+mongodb_db_path: /var/lib/mongodb
+mongodb_log_path: /var/log/mongodb/mongod.log
+mongodb_config_path: /etc/mongod.conf
+mongodb_keyfile_path: /etc/mongod.keyfile
+mongodb_service_name: mongod
+mongodb_user: mongodb
+mongodb_group: mongodb
+
+# Replica set
+mongodb_repl_set_name: rs0
+
+# Admin user created after the replica set is initiated.
+# The password MUST be provided through Ansible Vault (group_vars / host_vars
+# or --extra-vars @vault.yml). Never commit a real password in this repo.
+# Leave it empty here: the role fails with a clear message if it is not set.
+mongodb_admin_user: admin
+mongodb_admin_password: ""
+
+# Packages installed from the official MongoDB repository.
+mongodb_packages_debian:
+  - mongodb-org
+  - mongodb-mongosh
+mongodb_packages_redhat:
+  - mongodb-org
+  - mongodb-mongosh

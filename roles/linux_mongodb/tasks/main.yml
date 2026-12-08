@@ -1,0 +1,26 @@
+---
+# tasks file for linux_mongodb
+
+- name: Install MongoDB
+  ansible.builtin.include_tasks: install.yml
+  tags:
+    - mongodb
+    - mongodb_install
+
+- name: Distribute the replica set keyfile
+  ansible.builtin.include_tasks: keyfile.yml
+  tags:
+    - mongodb
+    - mongodb_keyfile
+
+- name: Configure mongod
+  ansible.builtin.include_tasks: configure.yml
+  tags:
+    - mongodb
+    - mongodb_configure
+
+- name: Configure the replica set
+  ansible.builtin.include_tasks: replicaset.yml
+  tags:
+    - mongodb
+    - mongodb_replicaset

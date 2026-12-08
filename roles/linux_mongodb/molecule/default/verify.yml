@@ -1,0 +1,24 @@
+---
+# This is an example playbook to execute Ansible tests.
+
+- name: Verify
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Gather service facts
+      ansible.builtin.service_facts:
+
+    - name: Assert mongod is running
+      ansible.builtin.assert:
+        that:
+          - "'mongod.service' in ansible_facts.services"
+          - ansible_facts.services['mongod.service'].state == 'running'
+
+    - name: Check that MongoDB listens on port 27017
+      ansible.builtin.wait_for:
+        port: 27017
+        timeout: 5
+
+    - name: Check that the replica set is configured
+      ansible.builtin.command: "grep -q 'replSetName: rs0' /etc/mongod.conf"
+      changed_when: false

@@ -1,0 +1,46 @@
+---
+# Create the data and log directories, deploy mongod.conf and start mongod.
+
+- name: Create the MongoDB data directory
+  ansible.builtin.file:
+    path: "{{ mongodb_db_path }}"
+    state: directory
+    owner: "{{ mongodb_user }}"
+    group: "{{ mongodb_group }}"
+    mode: "0750"
+  become: true
+
+- name: Create the MongoDB log directory
+  ansible.builtin.file:
+    path: "{{ mongodb_log_path | dirname }}"
+    state: directory
+    owner: "{{ mongodb_user }}"
+    group: "{{ mongodb_group }}"
+    mode: "0750"
+  become: true
+
+- name: Deploy mongod.conf
+  ansible.builtin.template:
+    src: mongod.conf.j2
+    dest: "{{ mongodb_config_path }}"
+    owner: root
+    group: root
+    mode: "0644"
+  become: true
+  notify: Restart mongod
+
+- name: Ensure mongod is enabled and started
+  ansible.builtin.service:
+    name: "{{ mongodb_service_name }}"
+    state: started
+    enabled: true
+  become: true
+
+- name: Apply pending mongod restarts before configuring the replica set
+  ansible.builtin.meta: flush_handlers
+
+- name: Wait for mongod to listen on port 27017
+  ansible.builtin.wait_for:
+    port: "{{ mongodb_port }}"
+    delay: 2
+    timeout: 120
