@@ -1,7 +1,14 @@
 ---
-# Initiate the replica set (primary node only) and create the admin user.
+# Initiate the replica set and create the admin user with community.mongodb.
 # Every step is idempotent: re-running the playbook does not re-initiate
 # the replica set and does not recreate the admin user.
+#
+# Authentication chicken-and-egg: on a fresh deployment no user exists yet,
+# so the first attempt of each step runs without credentials (MongoDB
+# localhost exception). On later runs authentication is enabled, so the
+# unauthenticated attempt fails and the same step is retried with the
+# admin account. The admin password always comes from Ansible Vault
+# (see inventories/mongodb/README.md).
 
 - name: Require an admin password (provide it with Ansible Vault)
   ansible.builtin.assert:
@@ -17,162 +24,159 @@
 
 - name: Build the replica set member list
   ansible.builtin.set_fact:
-    mongodb_replica_set_members: "{{ mongodb_replica_set_members | default([]) + [{'_id': _idx, 'host': (hostvars[item].ansible_host | default(item)) ~ ':' ~ (mongodb_port | string)}] }}"
+    mongodb_replica_set_members: "{{ mongodb_replica_set_members | default([]) + [(hostvars[item].ansible_host | default(item)) ~ ':' ~ (mongodb_port | string)] }}"
   loop: "{{ ansible_play_hosts }}"
-  loop_control:
-    index_var: _idx
   run_once: true
 
-- name: Deploy the replica set initiation script on the primary node
-  ansible.builtin.template:
-    src: rs-initiate.js.j2
-    dest: /tmp/mongodb-rs-initiate.js
-    owner: root
-    group: root
-    mode: "0600"
+- name: Initiate the replica set (no credentials yet on a fresh deployment)
+  community.mongodb.mongodb_replicaset:
+    replica_set: "{{ mongodb_repl_set_name }}"
+    members: "{{ mongodb_replica_set_members }}"
+    login_host: localhost
+    login_port: "{{ mongodb_port }}"
+    login_database: admin
+    validate: true
   delegate_to: "{{ ansible_play_hosts[0] }}"
   run_once: true
   become: true
-
-- name: Check the replica set status with the admin account
-  ansible.builtin.command:
-    argv:
-      - mongosh
-      - --quiet
-      - -u
-      - "{{ mongodb_admin_user }}"
-      - -p
-      - "{{ mongodb_admin_password }}"
-      - --authenticationDatabase
-      - admin
-      - --eval
-      - "rs.status().ok"
-  register: mongodb_rs_status_auth
-  delegate_to: "{{ ansible_play_hosts[0] }}"
-  run_once: true
-  become: true
-  changed_when: false
   ignore_errors: true
-  no_log: true
+  register: mongodb_replicaset_noauth
 
-- name: Check the replica set status without authentication (localhost exception)
-  ansible.builtin.command:
-    argv:
-      - mongosh
-      - --quiet
-      - --eval
-      - "rs.status().ok"
+- name: Initiate the replica set with the admin account (already initialised sets)
+  community.mongodb.mongodb_replicaset:
+    replica_set: "{{ mongodb_repl_set_name }}"
+    members: "{{ mongodb_replica_set_members }}"
+    login_host: localhost
+    login_port: "{{ mongodb_port }}"
+    login_user: "{{ mongodb_admin_user }}"
+    login_password: "{{ mongodb_admin_password }}"
+    login_database: admin
+    validate: true
+  delegate_to: "{{ ansible_play_hosts[0] }}"
+  run_once: true
+  become: true
+  no_log: true
+  when: mongodb_replicaset_noauth is failed
+
+- name: Wait for the replica set to converge (no credentials yet on a fresh deployment)
+  community.mongodb.mongodb_status:
+    replica_set: "{{ mongodb_repl_set_name }}"
+    login_host: localhost
+    login_port: "{{ mongodb_port }}"
+    login_database: admin
+    validate: minimal
+    poll: 12
+    interval: 10
+  delegate_to: "{{ ansible_play_hosts[0] }}"
+  run_once: true
+  become: true
+  ignore_errors: true
   register: mongodb_rs_status_noauth
+
+- name: Wait for the replica set to converge with the admin account
+  community.mongodb.mongodb_status:
+    replica_set: "{{ mongodb_repl_set_name }}"
+    login_host: localhost
+    login_port: "{{ mongodb_port }}"
+    login_user: "{{ mongodb_admin_user }}"
+    login_password: "{{ mongodb_admin_password }}"
+    login_database: admin
+    validate: minimal
+    poll: 12
+    interval: 10
   delegate_to: "{{ ansible_play_hosts[0] }}"
   run_once: true
   become: true
-  changed_when: false
-  ignore_errors: true
-  when: mongodb_rs_status_auth is failed or (mongodb_rs_status_auth.stdout | default('') | trim != '1')
+  no_log: true
+  when: mongodb_rs_status_noauth is failed
+  register: mongodb_rs_status_auth
 
-- name: Record whether the replica set is already initiated
+- name: Record the replica set status result
   ansible.builtin.set_fact:
-    mongodb_rs_initiated: "{{ (mongodb_rs_status_auth.stdout | default('') | trim == '1') or (mongodb_rs_status_noauth.stdout | default('') | trim == '1') }}"
+    mongodb_rs_status: "{{ mongodb_rs_status_noauth if mongodb_rs_status_noauth is not failed else mongodb_rs_status_auth }}"
   run_once: true
 
-- name: Initiate the replica set on the primary node
-  ansible.builtin.command:
-    argv:
-      - mongosh
-      - --quiet
-      - --file
-      - /tmp/mongodb-rs-initiate.js
-  register: mongodb_rs_initiate
-  delegate_to: "{{ ansible_play_hosts[0] }}"
+- name: Identify the primary member address
+  ansible.builtin.set_fact:
+    mongodb_primary_address: "{{ (mongodb_rs_status.replicaset | dict2items | selectattr('value', 'search', 'PRIMARY') | map(attribute='key') | list | first | default('')) }}"
   run_once: true
-  become: true
-  changed_when: mongodb_rs_initiate.rc == 0
-  when: not mongodb_rs_initiated
 
-- name: Wait for a primary to be elected
-  ansible.builtin.command:
-    argv:
-      - mongosh
-      - --quiet
-      - --eval
-      - "db.runCommand({hello: 1}).isWritablePrimary"
-  register: mongodb_primary_check
-  delegate_to: "{{ ansible_play_hosts[0] }}"
+- name: Default the primary host to the first node of the play
+  ansible.builtin.set_fact:
+    mongodb_primary_host: "{{ ansible_play_hosts[0] }}"
   run_once: true
-  become: true
-  changed_when: false
-  until: mongodb_primary_check.stdout | trim == 'true'
-  retries: 30
-  delay: 5
 
-- name: Check whether the admin user already exists
-  ansible.builtin.command:
-    argv:
-      - mongosh
-      - --quiet
-      - admin
-      - -u
-      - "{{ mongodb_admin_user }}"
-      - -p
-      - "{{ mongodb_admin_password }}"
-      - --authenticationDatabase
-      - admin
-      - --eval
-      - "print(db.getUser('{{ mongodb_admin_user }}') !== null)"
-  register: mongodb_admin_user_check
-  delegate_to: "{{ ansible_play_hosts[0] }}"
+- name: Map the primary address to an inventory host
+  ansible.builtin.set_fact:
+    mongodb_primary_host: "{{ item }}"
+  loop: "{{ ansible_play_hosts }}"
+  when:
+    - mongodb_primary_address | length > 0
+    - (hostvars[item].ansible_host | default(item)) == (mongodb_primary_address.split(':') | first)
+  run_once: true
+
+- name: Create the admin user on the primary node (localhost exception)
+  community.mongodb.mongodb_user:
+    database: admin
+    name: "{{ mongodb_admin_user }}"
+    password: "{{ mongodb_admin_password }}"
+    roles:
+      - db: admin
+        role: root
+    state: present
+    update_password: always
+    create_for_localhost_exception: "{{ mongodb_admin_created_marker }}"
+    login_host: localhost
+    login_port: "{{ mongodb_port }}"
+    login_database: admin
+  delegate_to: "{{ mongodb_primary_host }}"
   run_once: true
   become: true
-  changed_when: false
+  no_log: true
   ignore_errors: true
-  no_log: true
+  register: mongodb_admin_user_localhost
 
-- name: Deploy the admin user creation script on the primary node
-  ansible.builtin.template:
-    src: create-admin-user.js.j2
-    dest: /tmp/mongodb-create-admin-user.js
-    owner: root
-    group: root
-    mode: "0600"
+- name: Create or update the admin user with the admin account (fallback)
+  community.mongodb.mongodb_user:
+    database: admin
+    name: "{{ mongodb_admin_user }}"
+    password: "{{ mongodb_admin_password }}"
+    roles:
+      - db: admin
+        role: root
+    state: present
+    update_password: on_create
+    replica_set: "{{ mongodb_repl_set_name }}"
+    login_host: localhost
+    login_port: "{{ mongodb_port }}"
+    login_user: "{{ mongodb_admin_user }}"
+    login_password: "{{ mongodb_admin_password }}"
+    login_database: admin
   delegate_to: "{{ ansible_play_hosts[0] }}"
   run_once: true
   become: true
   no_log: true
-  when: mongodb_admin_user_check is failed or (mongodb_admin_user_check.stdout | default('') | trim != 'true')
+  when: mongodb_admin_user_localhost is failed
 
-- name: Create the admin user on the primary node
-  ansible.builtin.command:
-    argv:
-      - mongosh
-      - --quiet
-      - --file
-      - /tmp/mongodb-create-admin-user.js
-  register: mongodb_admin_user_create
-  delegate_to: "{{ ansible_play_hosts[0] }}"
+- name: Gather MongoDB information with the admin account
+  community.mongodb.mongodb_info:
+    login_host: localhost
+    login_port: "{{ mongodb_port }}"
+    login_user: "{{ mongodb_admin_user }}"
+    login_password: "{{ mongodb_admin_password }}"
+    login_database: admin
+    filter: general
+  delegate_to: "{{ mongodb_primary_host }}"
   run_once: true
   become: true
-  changed_when: mongodb_admin_user_create.rc == 0
   no_log: true
-  when: mongodb_admin_user_check is failed or (mongodb_admin_user_check.stdout | default('') | trim != 'true')
+  register: mongodb_info_result
 
-- name: Verify the admin user can authenticate
-  ansible.builtin.command:
-    argv:
-      - mongosh
-      - --quiet
-      - admin
-      - -u
-      - "{{ mongodb_admin_user }}"
-      - -p
-      - "{{ mongodb_admin_password }}"
-      - --authenticationDatabase
-      - admin
-      - --eval
-      - "db.runCommand({ping: 1}).ok"
-  register: mongodb_admin_ping
-  delegate_to: "{{ ansible_play_hosts[0] }}"
+- name: Assert MongoDB 7.0 is running
+  ansible.builtin.assert:
+    that:
+      - mongodb_info_result.general.version is version(mongodb_major_version, '>=')
+    fail_msg: >-
+      Unexpected MongoDB version:
+      {{ mongodb_info_result.general.version | default('unknown') }}.
   run_once: true
-  become: true
-  changed_when: false
-  failed_when: mongodb_admin_ping.rc != 0 or (mongodb_admin_ping.stdout | trim != '1')
-  no_log: true

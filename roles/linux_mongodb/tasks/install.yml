@@ -1,52 +1,19 @@
 ---
-# Install MongoDB 7.0 from the official MongoDB repository.
-# Supported: Debian / Ubuntu (apt) and RHEL 8/9 (dnf).
-# Other distributions are rejected with a clear message.
+# Install MongoDB 7.0 from the official MongoDB repository on RedHat only.
+# Other operating systems are rejected with a clear message.
+# community.mongodb also needs pymongo 4+ on the target nodes: it is
+# installed here with pip, because the RHEL python3-pymongo package is
+# too old for community.mongodb 1.8.x, which enforces pymongo 4+.
 
 - name: Fail on unsupported operating systems
   ansible.builtin.fail:
     msg: >-
-      The linux_mongodb role supports Debian / Ubuntu and RHEL 8/9 only.
+      The linux_mongodb role supports RedHat Enterprise Linux 8/9 only.
       Detected {{ ansible_distribution }} {{ ansible_distribution_version }}
       (os_family={{ ansible_os_family }}).
-  when: ansible_os_family not in ["Debian", "RedHat"]
+  when: ansible_os_family != "RedHat"
 
-- name: Install apt prerequisites (Debian / Ubuntu)
-  ansible.builtin.apt:
-    name:
-      - gnupg
-      - curl
-    state: present
-    update_cache: true
-  become: true
-  when: ansible_os_family == "Debian"
-
-- name: Add the MongoDB 7.0 GPG key (Debian / Ubuntu)
-  ansible.builtin.apt_key:
-    url: "https://pgp.mongodb.com/server-{{ mongodb_major_version }}.asc"
-    keyring: "/usr/share/keyrings/mongodb-server-{{ mongodb_major_version }}.gpg"
-    state: present
-  become: true
-  when: ansible_os_family == "Debian"
-
-- name: Add the MongoDB 7.0 apt repository (Debian / Ubuntu)
-  ansible.builtin.apt_repository:
-    repo: "deb [arch=amd64,arm64 signed-by=/usr/share/keyrings/mongodb-server-{{ mongodb_major_version }}.gpg] https://repo.mongodb.org/apt/{{ ansible_distribution | lower }} {{ ansible_distribution_release }}/mongodb-org/{{ mongodb_major_version }} multiverse"
-    filename: "mongodb-org-{{ mongodb_major_version }}"
-    state: present
-    update_cache: true
-  become: true
-  when: ansible_os_family == "Debian"
-
-- name: Install MongoDB packages (Debian / Ubuntu)
-  ansible.builtin.apt:
-    name: "{{ mongodb_packages_debian }}"
-    state: present
-    update_cache: true
-  become: true
-  when: ansible_os_family == "Debian"
-
-- name: Add the MongoDB 7.0 yum repository (RHEL)
+- name: Add the MongoDB 7.0 yum repository
   ansible.builtin.yum_repository:
     name: "mongodb-org-{{ mongodb_major_version }}"
     description: MongoDB Repository
@@ -55,11 +22,22 @@
     gpgkey: "https://pgp.mongodb.com/server-{{ mongodb_major_version }}.asc"
     enabled: true
   become: true
-  when: ansible_os_family == "RedHat"
 
-- name: Install MongoDB packages (RHEL)
+- name: Install MongoDB packages
   ansible.builtin.dnf:
-    name: "{{ mongodb_packages_redhat }}"
+    name: "{{ mongodb_packages }}"
     state: present
   become: true
-  when: ansible_os_family == "RedHat"
+
+- name: Install pip for Python 3 (needed for pymongo)
+  ansible.builtin.dnf:
+    name: python3-pip
+    state: present
+  become: true
+
+- name: Install pymongo on the target nodes (required by community.mongodb)
+  ansible.builtin.pip:
+    name: "pymongo{{ mongodb_pymongo_version }}"
+    executable: pip3
+    state: present
+  become: true

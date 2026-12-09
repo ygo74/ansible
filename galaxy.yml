@@ -11,3 +11,5 @@ tags:
   - windows
   - collection
 repository: "https://github.com/ygo74/ansible"
+dependencies:
+  community.mongodb: ">=1.8.1,<2.0.0"

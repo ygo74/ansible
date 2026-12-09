@@ -1,5 +1,7 @@
 ---
-# Deploy a 3-node MongoDB 7.0 replica set (rs0) on Linux.
+# Deploy a 3-node MongoDB 7.0 replica set (rs0) on RedHat Enterprise Linux 8/9.
+# Requires the community.mongodb collection (>= 1.8.1, < 2.0.0):
+#   ansible-galaxy collection install -r collections/requirements.yml
 # Run from the repository root:
 #   ansible-playbook -i inventories/mongodb/inventory.yml playbooks/deploy_mongodb_replicaset.yml --ask-vault-pass
 # The admin password must be provided through Ansible Vault, see

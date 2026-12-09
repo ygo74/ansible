@@ -1,4 +1,7 @@
 ---
+# Converge: apply the linux_mongodb role to the Molecule platforms.
+# community.mongodb is installed by the galaxy dependency step, from
+# collections/requirements.yml (see molecule.yml).
 - name: Converge
   hosts: all
   gather_facts: true

@@ -1,0 +1,11 @@
+---
+# Ansible Galaxy collections required by this repository.
+# Install with (from the repository root):
+#   ansible-galaxy collection install -r collections/requirements.yml
+# This is the same pin as the `dependencies` entry in galaxy.yml (the
+# ygo74.windows collection manifest). Keep both in sync.
+# Installing community.mongodb also pulls its own dependencies
+# (community.general, ansible.posix).
+collections:
+  - name: community.mongodb
+    version: ">=1.8.1,<2.0.0"

@@ -22,3 +22,22 @@
     - name: Check that the replica set is configured
       ansible.builtin.command: "grep -q 'replSetName: rs0' /etc/mongod.conf"
       changed_when: false
+
+    - name: Gather MongoDB information with the admin account
+      community.mongodb.mongodb_info:
+        login_host: localhost
+        login_port: 27017
+        login_user: admin
+        login_password: "{{ mongodb_admin_password }}"
+        login_database: admin
+        filter: general
+      register: mongodb_verify_info
+      no_log: true
+
+    - name: Assert MongoDB 7.0 is running
+      ansible.builtin.assert:
+        that:
+          - mongodb_verify_info.general.version is version('7.0', '>=')
+        fail_msg: >-
+          Unexpected MongoDB version:
+          {{ mongodb_verify_info.general.version | default('unknown') }}.

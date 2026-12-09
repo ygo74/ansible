@@ -1,6 +1,20 @@
 # MongoDB replica set inventory
 
-Example inventory for a 3-node MongoDB 7.0 replica set (`rs0`).
+Example inventory for a 3-node MongoDB 7.0 replica set (`rs0`) on
+RedHat Enterprise Linux 8/9.
+
+## 0. Install the community.mongodb collection
+
+The playbook uses the `community.mongodb` collection (>= 1.8.1, < 2.0.0).
+Install it from the repository root before the first run:
+
+```bash
+ansible-galaxy collection install -r collections/requirements.yml
+```
+
+`pymongo` 4+ is required on the target nodes by this collection version;
+the role installs it with `pip` (the RHEL `python3-pymongo` package is
+too old).
 
 ## 1. Fill in your nodes
 
@@ -11,7 +25,7 @@ able to reach each other on TCP port 27017 using these addresses.
 
 Prerequisites per node:
 
-- Debian 11/12, Ubuntu 22.04/24.04, or RHEL 8/9
+- RedHat Enterprise Linux 8/9
 - SSH access with sudo
 - Internet access to `repo.mongodb.org` and `pgp.mongodb.com`
 
@@ -35,15 +49,19 @@ ansible-playbook -i inventories/mongodb/inventory.yml playbooks/deploy_mongodb_r
 
 ## What the playbook does
 
-1. Installs MongoDB 7.0 from the official MongoDB repository.
+1. Installs MongoDB 7.0 from the official MongoDB repository, plus
+   `pymongo` 4+ with `pip` (required by `community.mongodb`).
 2. Generates the replica set keyfile once on the first node and
    distributes the same keyfile to the other nodes (mode `0400`).
 3. Deploys `/etc/mongod.conf` with keyfile authentication and
    `replSetName: rs0`, then starts `mongod`.
-4. Initiates the replica set once on the first node (idempotent:
-   re-running the playbook does not re-initiate it).
-5. Creates the `admin` user (role `root`) in the `admin` database and
-   verifies the login.
+4. Initiates the replica set with `community.mongodb.mongodb_replicaset`
+   (idempotent: re-running the playbook does not re-initiate it), then
+   waits for a primary with `community.mongodb.mongodb_status`.
+5. Creates the `admin` user (role `root`) in the `admin` database with
+   `community.mongodb.mongodb_user` (through the localhost exception on
+   first run) and verifies the installation with
+   `community.mongodb.mongodb_info`.
 
 ## Check the cluster
 

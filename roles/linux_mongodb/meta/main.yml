@@ -1,6 +1,6 @@
 galaxy_info:
   author: Yannick GOBERT
-  description: Install and configure MongoDB 7.0 as a 3-node replica set on Linux.
+  description: Install and configure MongoDB 7.0 as a 3-node replica set on RedHat Enterprise Linux.
   company: ""
 
   # If the issue tracker for your role is not on github, uncomment the
@@ -20,14 +20,6 @@ galaxy_info:
 
   # Provide a list of supported platforms, and for each platform a list of versions.
   platforms:
-    - name: Ubuntu
-      versions:
-        - jammy
-        - noble
-    - name: Debian
-      versions:
-        - bookworm
-        - bullseye
     - name: EL
       versions:
         - "8"
@@ -38,4 +30,8 @@ galaxy_info:
     - database
     - replicaset
 
+# This role uses the community.mongodb collection (mongodb_replicaset,
+# mongodb_status, mongodb_user, mongodb_info). The collection dependency
+# is declared in the collection manifest galaxy.yml at the repository
+# root and in collections/requirements.yml.
 dependencies: []

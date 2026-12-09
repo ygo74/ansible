@@ -1,4 +1,8 @@
 ---
+# Single-node smoke test for the linux_mongodb role.
+# Target: RedHat Enterprise Linux 8/9 only (localhost must be RHEL).
+# Requires community.mongodb (see collections/requirements.yml) and
+# pymongo 4+ on the target (installed by the role with pip).
 - hosts: localhost
   remote_user: root
   vars:

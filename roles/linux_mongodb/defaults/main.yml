@@ -29,10 +29,17 @@ mongodb_repl_set_name: rs0
 mongodb_admin_user: admin
 mongodb_admin_password: ""
 
-# Packages installed from the official MongoDB repository.
-mongodb_packages_debian:
+# Marker file touched by community.mongodb.mongodb_user after the admin
+# user is created through the localhost exception. While it exists, the
+# user-creation task is skipped. Delete it (and the user, if needed) to
+# force the role to recreate the admin user.
+mongodb_admin_created_marker: /etc/mongodb_admin_created
+
+# Packages installed from the official MongoDB repository (RedHat only).
+mongodb_packages:
   - mongodb-org
   - mongodb-mongosh
-mongodb_packages_redhat:
-  - mongodb-org
-  - mongodb-mongosh
+
+# community.mongodb 1.8.x requires pymongo 4+ on the target nodes.
+# It is installed by the role with pip (see tasks/install.yml).
+mongodb_pymongo_version: ">=4"

@@ -13,8 +13,9 @@ all:
         mongo3:
           ansible_host: 192.168.1.13
       vars:
-        # SSH user used to connect to the nodes (adapt to your hosts).
-        ansible_user: ubuntu
+        # SSH user used to connect to the nodes (adapt to your hosts,
+        # for example ec2-user, cloud-user or root on RHEL).
+        ansible_user: ec2-user
         # Each node binds mongod to its own address so replica set
         # members can reach each other.
         mongodb_bind_ip: "{{ ansible_host }}"

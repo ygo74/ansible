@@ -2,20 +2,34 @@ Role Name
 =========
 
 Install and configure MongoDB 7.0 as a replica set (`rs0` by default) on
-Linux nodes. The role installs the official `mongodb-org` packages, deploys
-`mongod.conf` with keyfile authentication, distributes the same keyfile to
-every node, initiates the replica set once on the first node of the play,
-and creates an admin user.
+RedHat Enterprise Linux nodes. The role installs the official `mongodb-org`
+packages, deploys `mongod.conf` with keyfile authentication, distributes
+the same keyfile to every node, initiates the replica set with
+`community.mongodb.mongodb_replicaset`, waits for a primary with
+`community.mongodb.mongodb_status`, and creates an admin user with
+`community.mongodb.mongodb_user`.
 
 Requirements
 ------------
 
 - Ansible 2.16+ (see `venv_requirements.txt` at the repository root).
-- 3 Linux nodes, reachable over SSH with sudo access:
-  - Debian 11/12 or Ubuntu 22.04/24.04, or RHEL 8/9.
+- The `community.mongodb` collection (>= 1.8.1, < 2.0.0). Install it from
+  the repository root before running the playbook:
+
+      ansible-galaxy collection install -r collections/requirements.yml
+
+  The same version pin is declared as a dependency of this repository's
+  collection in `galaxy.yml` at the repository root. Installing the
+  collection also pulls its own dependencies (`community.general`,
+  `ansible.posix`).
+- 3 RedHat Enterprise Linux 8/9 nodes, reachable over SSH with sudo access:
   - TCP port 27017 open between the nodes.
   - The nodes must be able to reach each other by the address used in
     `ansible_host` (IP or resolvable hostname).
+  - Internet access to `repo.mongodb.org` and `pgp.mongodb.com`.
+- `pymongo` 4+ is required on the target nodes by `community.mongodb`
+  1.8.x. The role installs it with `pip` (the RHEL `python3-pymongo`
+  package is too old for this collection version).
 - `mongodb_admin_password` must be set, preferably through Ansible Vault
   (see `inventories/mongodb/README.md`). The role fails with a clear
   message if it is empty.
@@ -38,11 +52,15 @@ A description of the settable variables for this role:
 | `mongodb_repl_set_name` | `rs0` | Replica set name |
 | `mongodb_admin_user` | `admin` | Admin user created in the `admin` database |
 | `mongodb_admin_password` | `""` (required) | Admin password. Set it with Ansible Vault, never in clear text in the repo |
+| `mongodb_admin_created_marker` | `/etc/mongodb_admin_created` | Marker file touched after the admin user is created through the localhost exception; while it exists the user-creation task is skipped |
+| `mongodb_packages` | `mongodb-org`, `mongodb-mongosh` | Packages installed from the official MongoDB repository |
+| `mongodb_pymongo_version` | `>=4` | pymongo version installed on the target nodes with pip |
 
 Dependencies
 ------------
 
-None.
+- `community.mongodb` (>= 1.8.1, < 2.0.0), declared in `galaxy.yml` at
+  the repository root and in `collections/requirements.yml`.
 
 Example Playbook
 ----------------
@@ -54,6 +72,7 @@ Example Playbook
 
 Or run the playbook provided with this repository (from the repository root):
 
+    ansible-galaxy collection install -r collections/requirements.yml
     ansible-playbook -i inventories/mongodb/inventory.yml playbooks/deploy_mongodb_replicaset.yml --ask-vault-pass
 
 License

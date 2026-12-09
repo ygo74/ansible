@@ -1,25 +1,33 @@
 ---
 dependency:
   name: galaxy
+  options:
+    # Installs community.mongodb from the pin in collections/requirements.yml.
+    # The path is relative to the role directory, when running
+    # `molecule test` from the role directory.
+    requirements-file: ../../collections/requirements.yml
 driver:
   name: docker
 platforms:
+  # Rocky Linux 9 is binary-compatible with RedHat Enterprise Linux 9 and
+  # is used here as a stand-in: a pure RHEL container image requires a
+  # Red Hat subscription / registry authentication.
   - name: mongo1
-    image: geerlingguy/docker-ubuntu2204-ansible:latest
+    image: geerlingguy/docker-rockylinux9-ansible:latest
     command: /lib/systemd/systemd
     privileged: true
     volumes:
       - /sys/fs/cgroup:/sys/fs/cgroup:rw
     cgroupns_mode: host
   - name: mongo2
-    image: geerlingguy/docker-ubuntu2204-ansible:latest
+    image: geerlingguy/docker-rockylinux9-ansible:latest
     command: /lib/systemd/systemd
     privileged: true
     volumes:
       - /sys/fs/cgroup:/sys/fs/cgroup:rw
     cgroupns_mode: host
   - name: mongo3
-    image: geerlingguy/docker-ubuntu2204-ansible:latest
+    image: geerlingguy/docker-rockylinux9-ansible:latest
     command: /lib/systemd/systemd
     privileged: true
     volumes:
